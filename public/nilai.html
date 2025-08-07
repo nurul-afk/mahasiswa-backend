@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Manajemen Nilai Mahasiswa</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      padding: 30px;
+      background-color: #f9f9f9;
+      color: #000;
+      transition: background-color 0.3s, color 0.3s;
+    }
+    h1 {
+      margin-bottom: 20px;
+      color: inherit;
+    }
+    form {
+      background-color: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+    input, select, button {
+      padding: 10px;
+      margin: 8px 5px 8px 0;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button[type="submit"] {
+      background-color: #007bff;
+      color: #fff;
+      border: none;
+    }
+    button[type="submit"]:hover {
+      background-color: #0056b3;
+    }
+    #cancelBtn {
+      background-color: #6c757d;
+      color: #fff;
+      border: none;
+    }
+    #cancelBtn:hover {
+      background-color: #5a6268;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 12px;
+      border: 1px solid #dee2e6;
+      text-align: left;
+    }
+    th {
+      background-color: #f1f1f1;
+      font-weight: bold;
+    }
+    td button {
+      padding: 6px 10px;
+      font-size: 13px;
+      margin-right: 5px;
+      border-radius: 4px;
+      border: none;
+    }
+    td button:first-child {
+      background-color: #007bff;
+      color: white;
+    }
+    td button:first-child:hover {
+      background-color: #0056b3;
+    }
+    td button:last-child {
+      background-color: #dc3545;
+      color: white;
+    }
+    td button:last-child:hover {
+      background-color: #b02a37;
+    }
+
+    /* Tombol Mode */
+    .mode-wrapper {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 20px;
+    }
+    #toggleModeBtn {
+      padding: 10px 20px;
+      background-color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      color: #000;
+      cursor: pointer;
+    }
+    #toggleModeBtn:hover {
+      background-color: #fff;
+    }
+
+    /* Dark Mode */
+    body.dark-mode {
+      background-color: #1e1e1e;
+      color: #f5f5f5;
+    }
+    body.dark-mode form,
+    body.dark-mode table {
+      background-color: #2c2c2c;
+      color: #f5f5f5;
+    }
+    body.dark-mode th {
+      background-color: #3c3c3c;
+    }
+    body.dark-mode input,
+    body.dark-mode select {
+      background-color: #333;
+      color: white;
+      border: 1px solid #555;
+    }
+    body.dark-mode td button:first-child {
+      background-color: #0069d9;
+    }
+    body.dark-mode td button:last-child {
+      background-color: #c82333;
+    }
+    body.dark-mode #toggleModeBtn {
+      background-color: #343a40;
+      color: white;
+    }
+
+    body:not(.dark-mode) form,
+    body:not(.dark-mode) table,
+    body:not(.dark-mode) th,
+    body:not(.dark-mode) td {
+      background-color: #fff;
+      color: #000;
+    }
+
+
+    .footer {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 14px;
+    color: #666;
+  }
+  </style>
+</head>
+<body>
+  <div class="mode-wrapper">
+    <button id="toggleModeBtn" onclick="toggleDarkMode()">🌙 Mode Gelap</button>
+  </div>
+
+  <h1>📘 Manajemen Nilai Mahasiswa</h1>
+
+  <form id="nilaiForm">
+    <input type="hidden" id="editId">
+    <select id="mahasiswa_id" required>
+      <option value="">Pilih Mahasiswa</option>
+    </select>
+    <select id="mata_kuliah_id" required>
+      <option value="">Pilih Mata Kuliah</option>
+    </select>
+    <input type="number" id="nilai_angka" placeholder="Nilai Angka (0-100)" min="0" max="100" required />
+    <input type="text" id="nilai_huruf" placeholder="Nilai Huruf (A-E)" maxlength="1" required />
+    <button type="submit">💾 Simpan</button>
+    <button type="button" onclick="batalEdit()" id="cancelBtn" style="display:none;">↩️ Batal</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Mahasiswa</th>
+        <th>Mata Kuliah</th>
+        <th>Nilai Angka</th>
+        <th>Nilai Huruf</th>
+        <th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <div class="footer">&copy; 2025 Teknik Informatika Akademik</div>
+  <script>
+    const API_NILAI = 'http://127.0.0.1:8000/api/nilai';
+    const API_MHS = 'http://127.0.0.1:8000/api/mahasiswa';
+    const API_MK = 'http://127.0.0.1:8000/api/mata-kuliah';
+
+    function toggleDarkMode() {
+      const isDark = document.body.classList.toggle('dark-mode');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      updateModeButton();
+    }
+
+    function updateModeButton() {
+      const isDark = document.body.classList.contains('dark-mode');
+      const btn = document.getElementById('toggleModeBtn');
+      btn.textContent = isDark ? '🌙 Mode Gelap' : '☀️ Mode Terang';
+    }
+
+   document.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark') {
+      document.body.classList.add('dark-mode');
+    }
+    updateModeButton(); // <- pastikan ini jalan untuk ubah label tombol
+    loadDropdown(API_MHS, 'mahasiswa_id', 'nama');
+    loadDropdown(API_MK, 'mata_kuliah_id', 'nama');
+    loadNilai();
+  });
+
+
+    function loadDropdown(url, selectId, labelKey) {
+      fetch(url).then(res => res.json()).then(data => {
+        const select = document.getElementById(selectId);
+        data.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item[labelKey];
+          select.appendChild(opt);
+        });
+      });
+    }
+
+    function loadNilai() {
+      fetch(API_NILAI).then(res => res.json()).then(data => {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        data.forEach(n => {
+          tbody.innerHTML += `
+            <tr>
+              <td>${n.id}</td>
+              <td>${n.mahasiswa?.nama ?? '-'}</td>
+              <td>${n.mata_kuliah?.nama ?? '-'}</td>
+              <td>${n.nilai_angka}</td>
+              <td>${n.nilai_huruf}</td>
+              <td>
+                <button onclick="editNilai(${n.id}, ${n.mahasiswa_id}, ${n.mata_kuliah_id}, ${n.nilai_angka}, '${n.nilai_huruf}')">✏️ Edit</button>
+                <button onclick="hapusNilai(${n.id})">🗑️ Hapus</button>
+              </td>
+            </tr>
+          `;
+        });
+      });
+    }
+
+    function editNilai(id, mahasiswa_id, mata_kuliah_id, nilai_angka, nilai_huruf) {
+      document.getElementById('editId').value = id;
+      document.getElementById('mahasiswa_id').value = mahasiswa_id;
+      document.getElementById('mata_kuliah_id').value = mata_kuliah_id;
+      document.getElementById('nilai_angka').value = nilai_angka;
+      document.getElementById('nilai_huruf').value = nilai_huruf;
+      document.getElementById('cancelBtn').style.display = 'inline-block';
+    }
+
+    function batalEdit() {
+      document.getElementById('nilaiForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('cancelBtn').style.display = 'none';
+    }
+
+    function hapusNilai(id) {
+      if (!confirm('Yakin ingin menghapus nilai ini?')) return;
+      fetch(`${API_NILAI}/${id}`, {
+        method: 'DELETE',
+        headers: { 'Accept': 'application/json' }
+      }).then(() => {
+        alert('✅ Nilai berhasil dihapus');
+        loadNilai();
+      });
+    }
+
+    document.getElementById('nilaiForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+
+  const id = document.getElementById('editId').value;
+  const mahasiswa_id = document.getElementById('mahasiswa_id').value;
+  const mata_kuliah_id = document.getElementById('mata_kuliah_id').value;
+  const nilai_angka = document.getElementById('nilai_angka').value;
+  const nilai_huruf = document.getElementById('nilai_huruf').value;
+
+  const data = {
+    mahasiswa_id,
+    mata_kuliah_id,
+    nilai_angka,
+    nilai_huruf
+  };
+
+  const url = id ? `${API_NILAI}/${id}` : API_NILAI;
+  const method = id ? 'PUT' : 'POST';
+
+  fetch(url, {
+    method: method,
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(data)
+  })
+  .then(res => {
+    if (!res.ok) throw new Error('Gagal menyimpan data');
+    return res.json();
+  })
+  .then(() => {
+    alert('✅ Nilai berhasil disimpan');
+    batalEdit();
+    loadNilai();
+  })
+  .catch(err => {
+    alert('❌ Terjadi kesalahan: ' + err.message);
+  });
+});
+  </script>
+</body>
+</html>

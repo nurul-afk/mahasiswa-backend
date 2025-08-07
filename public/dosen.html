@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajemen Data Dosen</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --primary: #0d6efd;
+      --gray: #f8f9fa;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      padding: 20px;
+      background-color: #fff;
+      color: #212529;
+      transition: all 0.3s ease;
+    }
+
+    h5 {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+input[type="text"],
+input[type="email"],
+input[type="date"],
+select {
+  min-width: 150px;
+  flex: 1;
+} 
+
+    .btn i {
+      margin-right: 6px;
+    }
+
+    .dark-mode {
+      background-color: #121212;
+      color: #f0f0f0;
+    }
+
+    .dark-mode .card,
+    .dark-mode input,
+    .dark-mode select,
+    .dark-mode table,
+    .dark-mode .form-control,
+    .dark-mode .form-select {
+      background-color: #1e1e1e;
+      color: #ffffff;
+      border-color: #444;
+    }
+
+    .dark-mode th,
+    .dark-mode td {
+      background-color: #2c2c2c;
+      border-color: #444;
+      color: #f0f0f0;
+    }
+
+    .dark-mode .table thead th {
+      background-color: #333;
+    }
+
+    .dark-mode .btn-outline-success,
+    .dark-mode .btn-outline-primary,
+    .dark-mode .btn-outline-secondary {
+      color: white;
+      border-color: #888;
+    }
+
+    .dark-mode .btn-outline-success:hover {
+      background-color: #198754;
+    }
+
+    .dark-mode .btn-outline-primary:hover {
+      background-color: #0d6efd;
+    }
+
+    .dark-mode .btn-outline-secondary:hover {
+      background-color: #6c757d;
+    }
+
+    .floating-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      font-size: 24px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      z-index: 999;
+    }
+
+    td button {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: white;
+      border: none;
+      margin: 2px;
+    }
+
+    td button:nth-child(1) {
+      background-color: #00bcd4;
+    }
+
+    td button:nth-child(2) {
+      background-color: #ffc107;
+      color: #000;
+    }
+
+    td button:nth-child(3) {
+      background-color: #dc3545;
+    }
+
+    .dark-mode td button:nth-child(1) {
+      background-color: #17c0eb;
+    }
+
+    .dark-mode td button:nth-child(2) {
+      background-color: #fbc531;
+      color: #000;
+    }
+
+    .dark-mode td button:nth-child(3) {
+      background-color: #e84118;
+    }
+
+.dark-mode input::placeholder,
+.dark-mode select,
+.dark-mode textarea::placeholder {
+  color: #ccc;
+}
+
+.dark-mode input,
+.dark-mode select,
+.dark-mode textarea {
+  background-color: #1e1e1e;
+  color: #fff;
+  border: 1px solid #444;
+}
+
+.dark-mode input:focus,
+.dark-mode select:focus,
+.dark-mode textarea:focus {
+  outline: none;
+  box-shadow: 0 0 5px rgba(0, 123, 255, 0.4);
+  border-color: #0d6efd;
+}
+
+/* Untuk mengganti warna icon kalender bawaan browser di mode gelap */
+.dark-mode input[type="date"] {
+  background-color: #1e1e1e;
+  color: #fff;
+  border: 1px solid #444;
+}
+
+/* Khusus untuk Chrome/Safari (webkit) agar icon kalender terlihat putih */
+.dark-mode input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/* Placeholder tanggal biar kontras */
+.dark-mode input[type="date"]::placeholder {
+  color: #ccc;
+}
+
+
+    canvas {
+      max-width: 600px;
+      margin: 20px auto;
+      display: block;
+      font-size: 16px !important;
+    }
+
+    .footer {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 14px;
+    color: #666;
+  }
+
+  .chart-container canvas {
+  max-width: 400px;
+  width: 100%;
+  height: 300px !important;
+}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="d-flex justify-content-end mb-3">
+      <button onclick="toggleDarkMode()" class="btn btn-outline-secondary me-2">🌓 Mode</button>
+      <button onclick="logout()" class="btn btn-danger">🔓 Logout</button>
+    </div>
+
+    <h5>➕ Tambah / Edit Data Dosen</h5>
+    <form id="dosenForm" class="row g-3 mb-4">
+      <input type="hidden" id="editId" />
+      <div class="col-md-4"><input type="text" id="nama" class="form-control" placeholder="Nama" required></div>
+      <div class="col-md-4"><input type="text" id="nip" class="form-control" placeholder="NIP" required></div>
+      <div class="col-md-4"><input type="email" id="email" class="form-control" placeholder="Email" required></div>
+      <div class="col-md-4"><input type="text" id="alamat" class="form-control" placeholder="Alamat"></div>
+      <div class="col-md-4"><input type="text" id="prodi" class="form-control" placeholder="Prodi"></div>
+      <div class="col-md-4"><input type="date" id="tanggal_lahir" class="form-control" placeholder="Tanggal Lahir"></div>
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">💾 Simpan</button>
+        <button type="button" onclick="batalEdit()" id="cancelBtn" class="btn btn-secondary" style="display:none">❌ Batal</button>
+      </div>
+    </form>
+
+    <div class="row mb-3">
+      <div class="col-md-6"><input type="text" id="searchInput" class="form-control" placeholder="Cari nama atau NIP..." onkeyup="filterTabel()"></div>
+      <div class="col-md-6"><select id="filterProdi" class="form-select" onchange="filterTabel()"><option value="">📚 Semua Prodi</option></select></div>
+    </div>
+
+    <table id="dosenTable" class="table table-bordered table-hover align-middle">
+      <thead>
+        <tr><th>ID</th><th>Nama</th><th>NIP</th><th>Email</th><th>Alamat</th><th>Prodi</th><th>Lahir</th><th>Aksi</th></tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+ 
+    <nav class="mt-3">
+       <ul class="pagination justify-content-center" id="paginationContainer"></ul>
+    </nav>
+    <div class="my-3 d-flex gap-2">
+      <button class="btn btn-outline-success" onclick="exportPDF()">📄 Export PDF</button>
+      <button class="btn btn-outline-primary" onclick="exportCSV()">📤 Export CSV</button>
+    </div>
+
+    <section class="mt-5">
+  <h5 class="text-center">📊 Visualisasi Jumlah Dosen per Prodi</h5>
+  <div class="chart-container">
+    <div class="w-100 d-flex flex-wrap justify-content-center gap-3">
+      <canvas id="chartProdiBar"></canvas>
+      <canvas id="chartProdiPie"></canvas>
+    </div>
+    <div class="w-100 d-flex justify-content-center mt-3">
+      <canvas id="chartProdiLine"></canvas>
+    </div>
+  </div>
+</section>
+
+    <div class="footer">&copy; 2025 Teknik Informatika Akademik</div>
+  </div>
+
+  <button class="floating-btn" onclick="scrollToForm()">＋</button>
+
+<script>
+const API_URL = 'http://127.0.0.1:8000/api/dosen';
+const table = document.getElementById('dosenTable');
+const tbody = document.getElementById('tableBody');
+let currentPage = 1;
+const itemsPerPage = 7;
+let allData = [], filteredData = [];
+
+if (localStorage.getItem('isLogin') !== 'true') window.location.href = 'login.html';
+
+function filterTabel() {
+  const keyword = document.getElementById('searchInput').value.toLowerCase();
+  const selectedProdi = document.getElementById('filterProdi').value;
+
+  filteredData = allData.filter(dosen => {
+    const nama = dosen.nama.toLowerCase();
+    const nip = dosen.nip.toLowerCase();
+    const prodi = (dosen.prodi || '').toLowerCase();
+
+    const matchNamaNip = nama.includes(keyword) || nip.includes(keyword);
+    const matchProdi = selectedProdi === '' || prodi === selectedProdi.toLowerCase();
+
+    return matchNamaNip && matchProdi;
+  });
+
+  currentPage = 1;
+  renderTable();
+}
+
+function tampilkanDosen() {
+  fetch(API_URL)
+    .then(res => res.json())
+    .then(data => {
+      allData = data;
+      filteredData = data;
+      renderTable();
+      tampilkanChart(data);
+      isiDropdownProdi(data);
+      table.style.display = 'table';
+    });
+}
+
+document.getElementById('dosenForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+
+  const id = document.getElementById('editId').value;
+  const data = {
+    nama: document.getElementById('nama').value,
+    nip: document.getElementById('nip').value,
+    email: document.getElementById('email').value,
+    alamat: document.getElementById('alamat').value,
+    prodi: document.getElementById('prodi').value,
+    tanggal_lahir: document.getElementById('tanggal_lahir').value
+  };
+
+  if (!/^\d+$/.test(data.nip)) {
+    alert('NIP harus angka!');
+    return;
+  }
+
+  const url = id ? `${API_URL}/${id}` : API_URL;
+  const method = id ? 'PUT' : 'POST';
+
+  if (id && !confirm("Apakah kamu yakin ingin mengubah data ini?")) return;
+
+  fetch(url, {
+    method: method,
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(data)
+  })
+    .then(async res => {
+      const result = await res.json();
+      if (!res.ok) {
+        alert('Gagal menyimpan:\n' + (result.message || 'Unknown error'));
+        return;
+      }
+
+      alert(id ? '✅ Data berhasil diubah!' : '✅ Data berhasil ditambahkan!');
+      batalEdit();
+      tampilkanDosen();
+    })
+    .catch(err => {
+      alert('Terjadi kesalahan saat menyimpan data.');
+      console.error(err);
+    });
+});
+
+function batalEdit() {
+  document.getElementById('dosenForm').reset();
+  document.getElementById('editId').value = '';
+  document.getElementById('cancelBtn').style.display = 'none';
+}
+
+function tampilkanChart(data) {
+  const prodiCount = {};
+  data.forEach(d => {
+    const key = d.prodi || 'Lainnya';
+    prodiCount[key] = (prodiCount[key] || 0) + 1;
+  });
+  const labels = Object.keys(prodiCount);
+  const values = Object.values(prodiCount);
+  const colors = labels.map(() => `hsl(${Math.random() * 360}, 70%, 60%)`);
+  const options = { responsive: true, plugins: { legend: { position: 'bottom' } } };
+
+  new Chart(document.getElementById('chartProdiBar').getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Jumlah Dosen per Prodi', data: values, backgroundColor: colors }] },
+    options
+  });
+
+  new Chart(document.getElementById('chartProdiPie').getContext('2d'), {
+    type: 'pie',
+    data: { labels, datasets: [{ data: values, backgroundColor: colors }] },
+    options
+  });
+
+  new Chart(document.getElementById('chartProdiLine').getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'Trend Dosen', data: values, borderColor: 'blue', backgroundColor: 'lightblue', fill: true }] },
+    options
+  });
+}
+
+function editDosen(id, nama, nip, email, alamat, prodi, tanggal_lahir) {
+  document.getElementById('editId').value = id;
+  document.getElementById('nama').value = nama;
+  document.getElementById('nip').value = nip;
+  document.getElementById('email').value = email;
+  document.getElementById('alamat').value = alamat;
+  document.getElementById('prodi').value = prodi;
+  document.getElementById('tanggal_lahir').value = tanggal_lahir ? new Date(tanggal_lahir).toISOString().split('T')[0] : '';
+  document.getElementById('cancelBtn').style.display = 'inline';
+}
+
+function isiDropdownProdi(data) {
+  const select = document.getElementById('filterProdi');
+  const prodiSet = new Set();
+  data.forEach(d => d.prodi && prodiSet.add(d.prodi));
+  select.innerHTML = '<option value="">📚 Semua Prodi</option>';
+  prodiSet.forEach(p => select.innerHTML += `<option value="${p}">${p}</option>`);
+}
+
+function renderTable() {
+  tbody.innerHTML = '';
+  const start = (currentPage - 1) * itemsPerPage;
+  const pageData = filteredData.slice(start, start + itemsPerPage);
+  pageData.forEach(d => {
+    tbody.innerHTML += `<tr><td>${d.id}</td><td>${d.nama}</td><td>${d.nip}</td><td>${d.email}</td><td>${d.alamat ?? '-'}</td><td>${d.prodi ?? '-'}</td><td>${d.tanggal_lahir ?? '-'}</td><td>
+    <button onclick="detailDosen(${d.id})">Detail</button>
+    <button onclick="editDosen(${d.id}, '${d.nama}', '${d.nip}', '${d.email}', '${d.alamat}', '${d.prodi}', '${d.tanggal_lahir}')">Edit</button>
+    <button onclick="hapusDosen(${d.id})">Hapus</button></td></tr>`;
+  });
+
+  renderPagination();
+}
+
+function renderPagination() {
+  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+  const container = document.getElementById('paginationContainer');
+  container.innerHTML = '';
+
+  const prev = document.createElement('li');
+  prev.className = 'page-item' + (currentPage === 1 ? ' disabled' : '');
+  prev.innerHTML = `<a class="page-link" href="#">&laquo;</a>`;
+  prev.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (currentPage > 1) {
+      currentPage--;
+      renderTable();
+    }
+  });
+  container.appendChild(prev);
+
+  for (let i = 1; i <= totalPages; i++) {
+    const li = document.createElement('li');
+    li.className = 'page-item' + (i === currentPage ? ' active' : '');
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.addEventListener('click', function (e) {
+      e.preventDefault();
+      currentPage = i;
+      renderTable();
+    });
+    container.appendChild(li);
+  }
+
+  const next = document.createElement('li');
+  next.className = 'page-item' + (currentPage === totalPages ? ' disabled' : '');
+  next.innerHTML = `<a class="page-link" href="#">&raquo;</a>`;
+  next.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (currentPage < totalPages) {
+      currentPage++;
+      renderTable();
+    }
+  });
+  container.appendChild(next);
+}
+
+function hapusDosen(id) {
+  if (confirm('Yakin ingin menghapus data ini?')) {
+    fetch(`${API_URL}/${id}`, {
+      method: 'DELETE',
+      headers: { 'Accept': 'application/json' }
+    })
+    .then(res => {
+      if (res.ok) {
+        alert('✅ Data berhasil dihapus.');
+        tampilkanDosen();
+      } else {
+        alert('❌ Gagal menghapus data.');
+      }
+    })
+    .catch(err => {
+      alert('Terjadi kesalahan saat menghapus.');
+      console.error(err);
+    });
+  }
+}
+
+function detailDosen(id) {
+  fetch(`${API_URL}/${id}`)
+    .then(res => res.json())
+    .then(d => alert(`🧑 Nama: ${d.nama}\n🆔 NIP: ${d.nip}\n📧 Email: ${d.email}\n📍 Alamat: ${d.alamat ?? '-'}\n🏫 Prodi: ${d.prodi ?? '-'}\n📅 Lahir: ${d.tanggal_lahir ?? '-'}`));
+}
+
+function logout() {
+  localStorage.removeItem('isLogin');
+  location.href = 'login.html';
+}
+function toggleDarkMode() {
+  document.body.classList.toggle('dark-mode');
+}
+function scrollToForm() {
+  document.getElementById('dosenForm').scrollIntoView({ behavior: 'smooth' });
+}
+function exportPDF() {
+  html2canvas(document.getElementById("dosenTable")).then(canvas => {
+    const img = canvas.toDataURL("image/png");
+    const pdf = new jspdf.jsPDF();
+    pdf.addImage(img, 'PNG', 10, 10);
+    pdf.save("data_dosen.pdf");
+  });
+}
+function exportCSV() {
+  let csv = 'ID,Nama,NIP,Email,Alamat,Prodi,Tanggal Lahir\n';
+  document.querySelectorAll('#tableBody tr').forEach(row => {
+    const cols = [...row.children].map(td => '"' + td.textContent.trim() + '"');
+    csv += cols.join(',') + '\n';
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'dosen_export.csv';
+  link.click();
+}
+document.addEventListener('DOMContentLoaded', tampilkanDosen);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

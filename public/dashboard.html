@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Mahasiswa</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary: #007bff;
+      --bg-light: #f8f9fa;
+      --bg-dark: #1f1f1f;
+      --card-light: #ffffff;
+      --card-dark: #2b2b2b;
+      --text-light: #212529;
+      --text-dark: #f0f0f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: var(--bg-light);
+      color: var(--text-light);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .btn-group {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+    }
+
+    .btn-group button {
+      margin-left: 8px;
+      padding: 8px 14px;
+      background: #fff;
+      color: var(--primary);
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .btn-logout {
+      background: #dc3545 !important;
+      color: #fff !important;
+    }
+
+    .btn-logout:hover {
+      background: #c82333 !important;
+    }
+
+    .btn-group button:hover {
+      background: #e2e6ea;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .card {
+      background: var(--card-light);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    .card h3 {
+      font-size: 16px;
+      color: #6c757d;
+    }
+
+    .card p {
+      font-size: 30px;
+      font-weight: bold;
+      margin-top: 10px;
+      color: var(--text-light);
+    }
+
+    canvas {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .filter-container {
+      text-align: center;
+      padding: 15px;
+      background: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    input[type="date"] {
+      padding: 6px 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 14px;
+      margin-left: 5px;
+    }
+
+    .dark-mode {
+      background: var(--bg-dark);
+      color: var(--text-dark);
+    }
+
+    .dark-mode .card {
+      background: var(--card-dark);
+      color: var(--text-dark);
+    }
+
+    .dark-mode header {
+      background: #111;
+    }
+
+    .dark-mode .btn-group button {
+      background: #444;
+      color: white;
+    }
+
+    .dark-mode .card h3,
+    .dark-mode .card p {
+      color: #f0f0f0 !important;
+    }
+
+    @media (max-width: 500px) {
+      .btn-group {
+        position: static;
+        margin-top: 10px;
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 10px;
+      font-size: 12px;
+      color: gray;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📊 Dashboard Mahasiswa</h1>
+    <div class="btn-group">
+      <button onclick="toggleDarkMode()">🌓 Mode</button>
+      <button class="btn-logout" onclick="logout()">🔓 Logout</button>
+    </div>
+  </header>
+
+  <div class="filter-container">
+    <label>Filter: Tanggal Lahir setelah 
+      <input type="date" id="filterDate" onchange="applyFilter()" />
+    </label>
+  </div>
+
+  <div class="loading" id="loading">Loading...</div>
+
+  <div class="dashboard">
+    <div class="card"><h3>Total Mahasiswa</h3><p id="totalMahasiswa">0</p></div>
+    <div class="card"><h3>Total Jurusan</h3><p id="totalJurusan">0</p></div>
+    <div class="card"><h3>Persebaran Jurusan</h3><canvas id="chartJurusan"></canvas></div>
+    <div class="card"><h3>Statistik Gender</h3><canvas id="chartGender"></canvas></div>
+    <div class="card"><h3>Distribusi Usia</h3><canvas id="chartUsia"></canvas></div>
+    <div class="card"><h3>Statistik Usia</h3><p id="statUsia"></p></div>
+    <div class="footer">&copy; 2025 Teknik Informatika Akademik</div>
+  </div>
+
+  <script>
+    const API_URL = 'http://127.0.0.1:8000/api/mahasiswa';
+    let mahasiswaData = [];
+
+    if (localStorage.getItem('isLogin') !== 'true') location.href = 'login.html';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem('theme') === 'dark') {
+        document.body.classList.add('dark-mode');
+      }
+      loadDashboard();
+    });
+
+    async function loadDashboard() {
+      document.getElementById('loading').style.display = 'block';
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error('Status HTTP: ' + res.status);
+        const data = await res.json();
+        mahasiswaData = data;
+        renderDashboard(data);
+      } catch (err) {
+        alert("Gagal memuat data: " + err.message);
+        console.error(err);
+      } finally {
+        document.getElementById('loading').style.display = 'none';
+      }
+    }
+
+    function renderDashboard(data) {
+      const filterDate = document.getElementById('filterDate').value;
+      const filtered = filterDate
+        ? data.filter(m => new Date(m.tanggal_lahir) >= new Date(filterDate))
+        : data;
+
+      document.getElementById('totalMahasiswa').textContent = filtered.length;
+
+      const jurusanMap = {}, genderMap = { L: 0, P: 0 };
+      filtered.forEach(m => {
+        if (m.jurusan) jurusanMap[m.jurusan] = (jurusanMap[m.jurusan] || 0) + 1;
+        const g = (m.jenis_kelamin || '').toUpperCase();
+        if (g === 'L' || g === 'P') genderMap[g]++;
+      });
+
+      document.getElementById('totalJurusan').textContent = Object.keys(jurusanMap).length;
+
+      renderChart('chartJurusan', 'bar', 'Mahasiswa per Jurusan', jurusanMap);
+      renderChart('chartGender', 'pie', 'Statistik Gender', genderMap, ['#36a2eb', '#ff6384']);
+
+      const usiaList = filtered
+        .map(m => m.tanggal_lahir)
+        .filter(t => t)
+        .map(t => {
+          const birth = new Date(t);
+          const today = new Date();
+          return today.getFullYear() - birth.getFullYear() - (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate()) ? 1 : 0);
+        });
+
+      const usiaGroup = { '17–20': 0, '21–23': 0, '24+': 0 };
+      usiaList.forEach(u => {
+        if (u <= 20) usiaGroup['17–20']++;
+        else if (u <= 23) usiaGroup['21–23']++;
+        else usiaGroup['24+']++;
+      });
+
+      if (usiaList.length) {
+        const avg = (usiaList.reduce((a, b) => a + b, 0) / usiaList.length).toFixed(1);
+        const min = Math.min(...usiaList);
+        const max = Math.max(...usiaList);
+        document.getElementById('statUsia').innerHTML = `
+          📊 Rata-rata: <b>${avg}</b> tahun<br>
+          👶 Termuda: <b>${min}</b> tahun<br>
+          👴 Tertua: <b>${max}</b> tahun
+        `;
+      } else {
+        document.getElementById('statUsia').innerText = 'Data tidak tersedia.';
+      }
+
+      renderChart('chartUsia', 'bar', 'Distribusi Usia', usiaGroup);
+    }
+
+    function renderChart(canvasId, type, label, dataMap, colors = null) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      const isDark = document.body.classList.contains('dark-mode');
+      if (window[canvasId + '_chart']) window[canvasId + '_chart'].destroy();
+      window[canvasId + '_chart'] = new Chart(ctx, {
+        type,
+        data: {
+          labels: Object.keys(dataMap),
+          datasets: [{
+            label: label,
+            data: Object.values(dataMap),
+            backgroundColor: colors || Object.keys(dataMap).map(() => `hsl(${Math.random()*360},70%,60%)`)
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: isDark ? '#ffffff' : '#212529' }
+            },
+            title: {
+              display: true,
+              text: label,
+              color: isDark ? '#ffffff' : '#212529'
+            },
+            tooltip: {
+              bodyColor: isDark ? '#ffffff' : '#000000',
+              titleColor: isDark ? '#ffffff' : '#000000'
+            }
+          },
+          scales: {
+            x: { ticks: { color: isDark ? '#ffffff' : '#212529' } },
+            y: { ticks: { color: isDark ? '#ffffff' : '#212529' } }
+          }
+        }
+      });
+    }
+
+    function toggleDarkMode() {
+      document.body.classList.toggle('dark-mode');
+      localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+      renderDashboard(mahasiswaData);
+    }
+
+    function logout() {
+      if (confirm("Yakin ingin logout?")) {
+        localStorage.removeItem('isLogin');
+        location.href = 'login.html';
+      }
+    }
+
+    function applyFilter() {
+      const filterDate = document.getElementById('filterDate').value;
+      if (filterDate && isNaN(new Date(filterDate))) {
+        alert("Tanggal tidak valid. Silakan masukkan tanggal yang benar.");
+        return;
+      }
+      renderDashboard(mahasiswaData);
+    }
+  </script>
+</body>
+</html>

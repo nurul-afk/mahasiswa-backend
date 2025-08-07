@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jadwal Perkuliahan</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f6f8;
+      margin: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    form,
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin: 20px 0;
+    }
+
+    select,
+    input[type="time"],
+    button {
+      padding: 8px;
+      font-size: 16px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      min-width: 140px;
+    }
+
+    button {
+      background-color: #0d6efd;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #0b5ed7;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: #fff;
+      margin-top: 20px;
+    }
+
+    th,
+    td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+    }
+
+    th {
+      background-color: #0d6efd;
+      color: white;
+    }
+
+    tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      font-size: 14px;
+      color: #777;
+    }
+
+    @media (max-width: 600px) {
+      select,
+      input,
+      button {
+        width: 100%;
+      }
+
+      form,
+      .filters {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+    
+    .footer {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 14px;
+    color: #666;
+  }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Jadwal Perkuliahan</h1>
+
+    <form id="form-jadwal">
+      <select name="hari" required>
+        <option value="">Pilih Hari</option>
+        <option>Senin</option>
+        <option>Selasa</option>
+        <option>Rabu</option>
+        <option>Kamis</option>
+        <option>Jumat</option>
+        <option>Sabtu</option>
+      </select>
+      <input type="time" name="jam_mulai" required />
+      <input type="time" name="jam_selesai" required />
+      <select name="ruangan_id" id="select-ruangan" required>
+        <option value="">Pilih Ruangan</option>
+      </select>
+      <select name="mata_kuliah_id" id="select-matkul" required>
+        <option value="">Pilih Mata Kuliah</option>
+      </select>
+      <select name="dosen_id" id="select-dosen" required>
+        <option value="">Pilih Dosen</option>
+      </select>
+      <button type="submit">Tambah Jadwal</button>
+    </form>
+
+    <div class="filters">
+      <select id="filter-hari">
+        <option value="">Semua Hari</option>
+        <option>Senin</option>
+        <option>Selasa</option>
+        <option>Rabu</option>
+        <option>Kamis</option>
+        <option>Jumat</option>
+        <option>Sabtu</option>
+      </select>
+      <select id="filter-dosen">
+        <option value="">Semua Dosen</option>
+      </select>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Hari</th>
+          <th>Jam Mulai</th>
+          <th>Jam Selesai</th>
+          <th>Ruangan</th>
+          <th>Mata Kuliah</th>
+          <th>Dosen</th>
+        </tr>
+      </thead>
+      <tbody id="jadwal-body">
+        <tr><td colspan="7">Memuat data...</td></tr>
+      </tbody>
+    </table>
+
+    <div class="footer">&copy; 2025 Teknik Informatika Akademik</div>
+  </div>
+
+  <script>
+    let allData = [];
+
+    function renderTable(data) {
+      const tbody = document.getElementById('jadwal-body');
+      tbody.innerHTML = '';
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7">Tidak ada data tersedia.</td></tr>';
+        return;
+      }
+      data.forEach((item, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${item.hari}</td>
+          <td>${item.jam_mulai}</td>
+          <td>${item.jam_selesai}</td>
+          <td>${item.ruangan?.nama || '-'}</td>
+          <td>${item.mata_kuliah?.nama || '-'}</td>
+          <td>${item.dosen?.nama || '-'}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    function applyFilters() {
+      const selectedHari = document.getElementById('filter-hari').value;
+      const selectedDosen = document.getElementById('filter-dosen').value;
+      const filtered = allData.filter(item =>
+        (selectedHari === '' || item.hari === selectedHari) &&
+        (selectedDosen === '' || item.dosen?.nama === selectedDosen)
+      );
+      renderTable(filtered);
+    }
+
+    async function populateDropdown(endpoint, selectId, labelField = 'nama') {
+      const select = document.getElementById(selectId);
+      try {
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        data.forEach(item => {
+          const option = document.createElement('option');
+          option.value = item.id;
+          option.textContent = item[labelField];
+          select.appendChild(option);
+        });
+      } catch (error) {
+        alert(`Gagal memuat data ${labelField}`);
+      }
+    }
+
+    function populateDosenFilter(data) {
+      const select = document.getElementById('filter-dosen');
+      const dosenNames = [...new Set(data.map(item => item.dosen?.nama).filter(Boolean))];
+      dosenNames.forEach(nama => {
+        const option = document.createElement('option');
+        option.value = nama;
+        option.textContent = nama;
+        select.appendChild(option);
+      });
+    }
+
+    document.getElementById('form-jadwal').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const data = Object.fromEntries(formData.entries());
+
+      fetch('http://localhost:8000/api/jadwal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+      .then(res => {
+        if (!res.ok) throw new Error('Gagal tambah data');
+        return res.json();
+      })
+      .then(() => location.reload())
+      .catch(err => alert(err.message));
+    });
+
+    async function loadPage() {
+      await populateDropdown('http://localhost:8000/api/ruangans', 'select-ruangan');
+      await populateDropdown('http://localhost:8000/api/mata-kuliah', 'select-matkul');
+      await populateDropdown('http://localhost:8000/api/dosen', 'select-dosen');
+
+      try {
+        const res = await fetch('http://localhost:8000/api/jadwal');
+        const data = await res.json();
+        allData = data;
+        renderTable(data);
+        populateDosenFilter(data);
+      } catch (err) {
+        document.getElementById('jadwal-body').innerHTML = '<tr><td colspan="7">Gagal memuat data.</td></tr>';
+        alert('Gagal memuat data jadwal');
+      }
+    }
+
+    document.getElementById('filter-hari').addEventListener('change', applyFilters);
+    document.getElementById('filter-dosen').addEventListener('change', applyFilters);
+
+    window.addEventListener('DOMContentLoaded', loadPage);
+  </script>
+</body>
+</html>

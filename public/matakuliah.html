@@ -1,0 +1,364 @@
+<!-- GUNAKAN HTML DI BAWAH INI -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajemen Mata Kuliah</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f8f9fa;
+      color: #212529;
+      transition: background-color 0.3s, color 0.3s;
+    }
+    .dark-mode {
+      background: #1f1f1f;
+      color: #f0f0f0;
+    }
+    header {
+      background: #007bff;
+      color: white;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .btn-group {
+      display: flex;
+      gap: 15px;
+      position: absolute;
+      top: 25px;
+      right: 10px;
+    }
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      padding: 15px;
+    }
+    .card {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      padding: 15px;
+    }
+    .card h6 {
+      font-size: 14px;
+      margin-bottom: 6px;
+      color: #666;
+    }
+    .card p {
+      font-size: 18px;
+      margin: 0;
+      font-weight: bold;
+      color: #212529;
+    }
+    .dark-mode .card {
+      background: #2c2c2c;
+    }
+    .dark-mode .card h6,
+    .dark-mode .card p {
+      color: #f0f0f0 !important;
+    }
+    form {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    .dark-mode form {
+      background: #2c2c2c;
+    }
+    .form-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .btn-edit, .btn-delete {
+      border: none;
+      padding: 6px 12px;
+      border-radius: 5px;
+      color: white;
+      cursor: pointer;
+    }
+    .btn-edit { background: #007bff; }
+    .btn-delete { background: #dc3545; }
+    .btn-edit:hover { background: #0056b3; }
+    .btn-delete:hover { background: #b52d3a; }
+    .dark-mode input,
+    .dark-mode select,
+    .dark-mode textarea {
+      background-color: #2c2c2c;
+      color: #f0f0f0;
+      border: 1px solid #666;
+    }
+    .dark-mode input::placeholder,
+    .dark-mode textarea::placeholder {
+      color: #ccc;
+    }
+    .dark-mode select option {
+      background-color: #2c2c2c;
+      color: #f0f0f0;
+    }
+    input, select, textarea {
+      transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+    }
+    canvas#chartMatkul {
+      display: block;
+      width: 100% !important;
+      height: 50px !important;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      font-size: 14px;
+      color: #666;
+    }
+    .dark-mode .footer {
+      color: #bbb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📘 Manajemen Mata Kuliah</h1>
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="toggleDarkMode()">🌙 Mode</button>
+      <button class="btn btn-danger" onclick="logout()">🔒 Logout</button>
+    </div>
+  </header>
+
+  <div class="dashboard">
+    <div class="card text-center">
+      <h6>Total Mata Kuliah</h6>
+      <p id="totalMatkul">0</p>
+    </div>
+    <div class="card text-center">
+      <h6>Total Dosen</h6>
+      <p id="totalDosen">0</p>
+    </div>
+    <div class="card" style="grid-column: span 2;">
+      <h6>Distribusi Mata Kuliah per Dosen</h6>
+      <canvas id="chartMatkul" height="180"></canvas>
+    </div>
+  </div>
+
+  <form id="matkulForm">
+    <h5>Tambah / Edit Mata Kuliah</h5>
+    <input type="hidden" id="editId">
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <input type="text" id="kode" class="form-control" placeholder="Kode Mata Kuliah" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <input type="text" id="nama" class="form-control" placeholder="Nama Mata Kuliah" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <input type="number" id="sks" class="form-control" placeholder="Jumlah SKS" required min="1" max="6">
+      </div>
+      <div class="col-md-6 mb-3">
+        <select id="dosen_id" class="form-select" required></select>
+      </div>
+    </div>
+    <div class="form-buttons">
+      <button type="submit" class="btn btn-primary">💾 Simpan</button>
+      <button type="button" id="cancelBtn" class="btn btn-secondary" style="display:none;" onclick="batalEdit()">↩️ Batal</button>
+    </div>
+  </form>
+
+  <div class="px-4">
+    <table class="table table-bordered">
+      <thead>
+        <tr><th>ID</th><th>Kode</th><th>Nama</th><th>SKS</th><th>Dosen</th><th>Aksi</th></tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="my-3">
+      <button class="btn btn-outline-success" onclick="exportPDF()">📄 Export PDF</button>
+      <button class="btn btn-outline-primary ms-2" onclick="exportCSV()">📤 Export CSV</button>
+    </div>
+    <div class="footer">&copy; 2025 Teknik Informatika Akademik</div>
+  </div>
+
+<script>
+const API_URL = 'http://127.0.0.1:8000/api/mata-kuliah';
+const API_DOSEN = 'http://127.0.0.1:8000/api/dosen';
+let semuaData = [];
+
+function toggleDarkMode() {
+  document.body.classList.toggle('dark-mode');
+  localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+  tampilkanChart(semuaData); // Update chart agar warna label ikut berubah
+}
+
+function logout() {
+  if (confirm('Yakin ingin logout?')) {
+    localStorage.removeItem('isLogin');
+    location.href = 'login.html';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark-mode');
+  }
+  loadDosenDropdown();
+  loadMataKuliah();
+});
+
+function loadDosenDropdown() {
+  fetch(API_DOSEN).then(res => res.json()).then(data => {
+    const select = document.getElementById('dosen_id');
+    select.innerHTML = '<option value="">Pilih Dosen</option>';
+    data.forEach(d => {
+      select.innerHTML += `<option value="${d.id}">${d.nama}</option>`;
+    });
+  });
+}
+
+function loadMataKuliah() {
+  fetch(API_URL).then(res => res.json()).then(data => {
+    semuaData = data;
+    document.getElementById('totalMatkul').textContent = data.length;
+    const dosenUnik = new Set(data.map(mk => mk.dosen?.nama).filter(Boolean));
+    document.getElementById('totalDosen').textContent = dosenUnik.size;
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    data.forEach(m => {
+      tbody.innerHTML += `
+        <tr>
+          <td>${m.id}</td>
+          <td>${m.kode}</td>
+          <td>${m.nama}</td>
+          <td>${m.sks}</td>
+          <td>${m.dosen?.nama || '-'}</td>
+          <td>
+            <button class="btn-edit" onclick="editMatkul(${m.id}, '${m.kode}', '${m.nama}', ${m.sks}, ${m.dosen_id})">✏️ Edit</button>
+            <button class="btn-delete" onclick="hapusMatkul(${m.id})">🗑️ Hapus</button>
+          </td>
+        </tr>`;
+    });
+    tampilkanChart(data);
+  });
+}
+
+function tampilkanChart(data) {
+  const canvas = document.getElementById('chartMatkul');
+  const ctx = canvas.getContext('2d');
+  const isDark = document.body.classList.contains('dark-mode');
+  const counts = {};
+  data.forEach(mk => {
+    const nama = mk.dosen?.nama || 'Tanpa Dosen';
+    counts[nama] = (counts[nama] || 0) + 1;
+  });
+  if (window.chartMatkul) window.chartMatkul.destroy();
+  window.chartMatkul = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: Object.keys(counts),
+      datasets: [{
+        label: 'Jumlah Mata Kuliah',
+        data: Object.values(counts),
+        backgroundColor: '#0d6efd'
+      }]
+    },
+    options: {
+      plugins: {
+        legend: {
+          display: false,
+          labels: { color: isDark ? '#ffffff' : '#212529' }
+        },
+        title: {
+          display: true,
+          text: 'Distribusi Mata Kuliah per Dosen',
+          color: isDark ? '#ffffff' : '#212529'
+        }
+      },
+      scales: {
+        x: { ticks: { color: isDark ? '#ffffff' : '#212529' } },
+        y: { ticks: { color: isDark ? '#ffffff' : '#212529' } }
+      },
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  });
+}
+
+document.getElementById('matkulForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const id = document.getElementById('editId').value;
+  const data = {
+    kode: document.getElementById('kode').value,
+    nama: document.getElementById('nama').value,
+    sks: parseInt(document.getElementById('sks').value),
+    dosen_id: parseInt(document.getElementById('dosen_id').value)
+  };
+  const method = id ? 'PUT' : 'POST';
+  const url = id ? `${API_URL}/${id}` : API_URL;
+  fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(data)
+  }).then(res => res.json()).then(() => {
+    alert(id ? '✅ Data diubah' : '✅ Data ditambahkan');
+    document.getElementById('matkulForm').reset();
+    document.getElementById('editId').value = '';
+    document.getElementById('cancelBtn').style.display = 'none';
+    loadMataKuliah();
+  });
+});
+
+function batalEdit() {
+  document.getElementById('matkulForm').reset();
+  document.getElementById('editId').value = '';
+  document.getElementById('cancelBtn').style.display = 'none';
+}
+
+function editMatkul(id, kode, nama, sks, dosen_id) {
+  document.getElementById('editId').value = id;
+  document.getElementById('kode').value = kode;
+  document.getElementById('nama').value = nama;
+  document.getElementById('sks').value = sks;
+  document.getElementById('dosen_id').value = dosen_id;
+  document.getElementById('cancelBtn').style.display = 'inline-block';
+}
+
+function hapusMatkul(id) {
+  if (confirm('Yakin ingin menghapus data ini?')) {
+    fetch(`${API_URL}/${id}`, { method: 'DELETE', headers: { 'Accept': 'application/json' } })
+    .then(() => {
+      alert('✅ Data dihapus');
+      loadMataKuliah();
+    });
+  }
+}
+
+function exportCSV() {
+  let csv = 'ID,Kode,Nama,SKS,Dosen\n';
+  semuaData.forEach(m => {
+    csv += `"${m.id}","${m.kode}","${m.nama}",${m.sks},"${m.dosen?.nama || ''}"\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'mata_kuliah.csv';
+  link.click();
+}
+
+function exportPDF() {
+  html2canvas(document.querySelector("table")).then(canvas => {
+    const img = canvas.toDataURL("image/png");
+    const pdf = new jspdf.jsPDF();
+    pdf.addImage(img, 'PNG', 10, 10);
+    pdf.save('mata_kuliah.pdf');
+  });
+}
+</script>
+</body>
+</html>
